@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XW7g8UBZsjreLysPzqCVdKgFRfg8UPIEhkWgetS9d4I='; style-src 'sha256-BQPflhReIiGYTikCRGbG+w/bqT4KLByczxDrpyiHHZs='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Es+2Mz8D/0CSNFTIEgBWjY2M0KjzlkpEIZnXsHrtOAc='; style-src 'sha256-BQPflhReIiGYTikCRGbG+w/bqT4KLByczxDrpyiHHZs='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="theme-color" content="#241c19">
 <title>Find my area</title>
 <style>:root{color-scheme:dark;font-size:106.25%}*{box-sizing:border-box}
@@ -29,10 +29,11 @@ const known = from === ALARM || /^http:\/\/(10\.\d{1,3}|192\.168|172\.(1[6-9]|2\
 const nearest = (lat, lon) => AREAS.map(([name, a, b]) => [Math.hypot((lat - a) * 110.57, (lon - b) * 111.29), name]).sort((x, y) => x[0] - y[0])[0];
 const other = 'Try again, or type a postal code on the alarm.';
 let done = false;
+const back = () => { if (known && !opener) { $('home').href = home; $('home').hidden = false; } }; // nothing found: the way back, without an area
 const got = ({coords: c}) => {
   const [km, area] = nearest(c.latitude, c.longitude); look('');
-  if (c.accuracy > 10000) return say('That was too rough to use', other);
-  if (km > 7) return say("You're outside Singapore", 'The forecast only covers Singapore.');
+  if (c.accuracy > 10000) return back(), say('That was too rough to use', other);
+  if (km > 7) return back(), say("You're outside Singapore", 'The forecast only covers Singapore.');
   done = true; look('done'); say(area, ''); $('go').hidden = true;
   const url = `${home}/#area=${encodeURIComponent(area)}`, link = () => { $('home').href = url; $('home').hidden = false; $('more').textContent = "If it doesn't open, join the home Wi-Fi first."; };
   // Opened in the alarm's own tab (since version 3.2): straight back to it. The button only shows if that takes too long.
@@ -42,7 +43,7 @@ const got = ({coords: c}) => {
   addEventListener('message', (e) => { if (e.origin !== home || e.data !== 'ok') return; clearTimeout(wait); $('home').hidden = true; $('more').textContent = 'Sent to the alarm. You can close this.'; setTimeout(() => close(), 700); });
   opener.postMessage({area}, home);
 };
-const lost = (e) => { if (done) return; look(''); if (known && !opener) { $('home').href = home; $('home').hidden = false; } e.code === 1 ? say('Location is off for this page', 'Allow it, or type a postal code on the alarm.') : say("Couldn't find where you are", other); };
+const lost = (e) => { if (done) return; look(''); back(); e.code === 1 ? say('Location is off for this page', 'Allow it, or type a postal code on the alarm.') : say("Couldn't find where you are", other); };
 const ask = () => {
   if (!navigator.geolocation) return say("This browser can't share a location", other);
   look('busy'); say('Finding your area', "Choose Allow. Only the area's name leaves this page.");
