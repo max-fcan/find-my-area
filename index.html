@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iEQcx3qlWMhZUxMDIWbtpCj+4v4DECqPJ0zQPp1QJ5A='; style-src 'sha256-xl7YwFvGFLJx/N4aU4bjyoPEMT6WH30L0txoZ1cDirM='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XW7g8UBZsjreLysPzqCVdKgFRfg8UPIEhkWgetS9d4I='; style-src 'sha256-BQPflhReIiGYTikCRGbG+w/bqT4KLByczxDrpyiHHZs='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="theme-color" content="#241c19">
 <title>Find my area</title>
 <style>:root{color-scheme:dark;font-size:106.25%}*{box-sizing:border-box}
@@ -11,7 +11,9 @@ svg{width:3.4rem;height:3.4rem;fill:none;stroke:#ffc27d;stroke-width:1.5;stroke-
 h1{font-size:1.3rem;font-weight:700;line-height:1.2;letter-spacing:-.012em;margin:18px 0 8px}p{color:#e3d6cb;font-size:.89rem;margin:0 0 26px;min-height:2.8em}
 button,a{display:grid;place-items:center;width:100%;min-height:54px;border:0;border-radius:27px;font:inherit;font-weight:600;background:#ffb45e;color:#2b1500;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .28s cubic-bezier(.3,1.5,.5,1),filter .2s}
 button:active,a:active{transform:scale(.96)}@media(hover:hover){button:hover,a:hover{filter:brightness(1.07)}}:focus-visible{outline:3px solid #ffc27d;outline-offset:3px}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style></head><body>
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+button:not([hidden])+a{margin-top:12px}</style></head><body>
 <main><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 3.5 11l7.2 2.3L13 20.5z"/></svg>
 <h1 id="say" role="status">Find my area</h1><p id="more">Only the area's name leaves this page.</p>
 <button id="go">Use my location</button><a id="home" hidden>Back to the alarm</a></main>
@@ -32,13 +34,15 @@ const got = ({coords: c}) => {
   if (c.accuracy > 10000) return say('That was too rough to use', other);
   if (km > 7) return say("You're outside Singapore", 'The forecast only covers Singapore.');
   done = true; look('done'); say(area, ''); $('go').hidden = true;
-  const link = () => { $('home').href = `${home}/#area=${encodeURIComponent(area)}`; $('home').hidden = false; $('more').textContent = "If it doesn't open, join the home Wi-Fi first."; };
-  if (!opener || !known) return link();
+  const url = `${home}/#area=${encodeURIComponent(area)}`, link = () => { $('home').href = url; $('home').hidden = false; $('more').textContent = "If it doesn't open, join the home Wi-Fi first."; };
+  // Opened in the alarm's own tab (since version 3.2): straight back to it. The button only shows if that takes too long.
+  if (known && !opener) { setTimeout(() => location.replace(url), 400); return void setTimeout(link, 3000); }
+  if (!known) return link();
   const wait = setTimeout(link, 1500);
   addEventListener('message', (e) => { if (e.origin !== home || e.data !== 'ok') return; clearTimeout(wait); $('home').hidden = true; $('more').textContent = 'Sent to the alarm. You can close this.'; setTimeout(() => close(), 700); });
   opener.postMessage({area}, home);
 };
-const lost = (e) => { if (done) return; look(''); e.code === 1 ? say('Location is off for this page', 'Allow it, or type a postal code on the alarm.') : say("Couldn't find where you are", other); };
+const lost = (e) => { if (done) return; look(''); if (known && !opener) { $('home').href = home; $('home').hidden = false; } e.code === 1 ? say('Location is off for this page', 'Allow it, or type a postal code on the alarm.') : say("Couldn't find where you are", other); };
 const ask = () => {
   if (!navigator.geolocation) return say("This browser can't share a location", other);
   look('busy'); say('Finding your area', "Choose Allow. Only the area's name leaves this page.");
